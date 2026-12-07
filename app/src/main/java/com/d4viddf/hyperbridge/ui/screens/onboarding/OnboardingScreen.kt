@@ -1328,7 +1328,8 @@ fun FeaturedNotificationCheckPage(context: Context) {
     // We want to re-check when returning to this page, so we use a LaunchedEffect
     var isGranted by remember { mutableStateOf(false) }
     
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    androidx.compose.runtime.LaunchedEffect(isSupported) {
+        if (!isSupported) return@LaunchedEffect
         while (true) {
             isGranted = com.d4viddf.hyperbridge.util.XiaomiNotificationHelper.hasFocusPermission(context)
             kotlinx.coroutines.delay(1000.milliseconds)

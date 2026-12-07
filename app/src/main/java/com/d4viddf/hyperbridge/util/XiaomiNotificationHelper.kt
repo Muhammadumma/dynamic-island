@@ -34,6 +34,8 @@ object XiaomiNotificationHelper {
         }
     }
 
+    private const val FOCUS_PROVIDER_AUTHORITY = "miui.statusbar.notification.public"
+
     /**
      * Checks if the app has the "Focus Notification" permission enabled.
      * Note: This is an expensive operation and calls a ContentProvider.
@@ -44,7 +46,10 @@ object XiaomiNotificationHelper {
     fun hasFocusPermission(context: Context): Boolean {
         var canShowFocus = false
         try {
-            val uri = "content://miui.statusbar.notification.public".toUri()
+            if (context.packageManager.resolveContentProvider(FOCUS_PROVIDER_AUTHORITY, 0) == null) {
+                return false
+            }
+            val uri = "content://$FOCUS_PROVIDER_AUTHORITY".toUri()
             val extras = Bundle()
             extras.putString("package", context.packageName)
             val bundle = context.contentResolver.call(uri, "canShowFocus", null, extras)

@@ -2152,4 +2152,10 @@
     <string name="design_share_customize_placeholders">Customize Placeholders</string>
     <string name="design_share_include_placeholders_title">Include preview placeholders</string>
     <string name="design_share_include_placeholders_desc">Bundle configured placeholder texts, media, and images inside the exported package</string>
+    <string name="skip_for_now">Skip</string>
+    <string name="open_app_info">Open App Info</string>
+    <string name="perm_listener_privacy_note">All notifications are processed locally on your device to render HyperIsland cards. No notification data is ever collected or sent over the network.</string>
+    <string name="restricted_settings_locked_title">Restricted Settings Locked</string>
+    <string name="restricted_settings_locked_desc">Because this app was installed outside Google Play, Android blocks Notification Access until you open App Info, tap the ⋮ menu at the top right, and choose \"Allow restricted settings\".</string>
+    <string name="perm_display_optional_desc">Optional — only needed if you enable the floating inline reply overlay. You can skip this and enable it later in Settings.</string>
 </resources>

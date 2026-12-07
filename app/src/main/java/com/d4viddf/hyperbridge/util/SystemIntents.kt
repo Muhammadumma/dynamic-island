@@ -33,19 +33,31 @@ fun openAutoStartSettings(context: Context) {
 }
 
 /**
- * Opens the Battery Optimization screen for this app.
+ * Opens App Info settings where the user can configure battery, restricted settings, and permissions.
  */
-@SuppressLint("BatteryLife")
+fun openAppInfoSettings(context: Context) {
+    try {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:${context.packageName}".toUri()
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(context, "Settings not found", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * Opens the Battery Optimization settings for this app in a policy-compliant way.
+ */
 fun openBatterySettings(context: Context) {
     try {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-        intent.data = "package:${context.packageName}".toUri()
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:${context.packageName}".toUri()
+        }
         context.startActivity(intent)
     } catch (_: Exception) {
         try {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            intent.data = "package:${context.packageName}".toUri()
-            context.startActivity(intent)
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         } catch (_: Exception) {
             Toast.makeText(context, "Settings not found", Toast.LENGTH_SHORT).show()
         }

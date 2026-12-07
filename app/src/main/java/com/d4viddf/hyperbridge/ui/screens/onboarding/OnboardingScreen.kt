@@ -117,6 +117,8 @@ import com.d4viddf.hyperbridge.ui.theme.HyperBridgeTheme
 import com.d4viddf.hyperbridge.util.DeviceUtils
 import com.d4viddf.hyperbridge.util.isNotificationServiceEnabled
 import com.d4viddf.hyperbridge.util.isPostNotificationsEnabled
+import com.d4viddf.hyperbridge.util.isRestrictedSettingsAllowed
+import com.d4viddf.hyperbridge.util.openAppInfoSettings
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -148,6 +150,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     var isListenerGranted by remember { mutableStateOf(isNotificationServiceEnabled(context)) }
     var isPostGranted by remember { mutableStateOf(isPostNotificationsEnabled(context)) }
     var isOverlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var isRestrictedAllowed by remember { mutableStateOf(isRestrictedSettingsAllowed(context)) }
 
     // --- Compatibility Logic ---
     // Moved up
@@ -166,6 +169,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 isListenerGranted = isNotificationServiceEnabled(context)
                 isPostGranted = isPostNotificationsEnabled(context)
                 isOverlayGranted = Settings.canDrawOverlays(context)
+                isRestrictedAllowed = isRestrictedSettingsAllowed(context)
                 if (isListenerGranted) {
                     com.d4viddf.hyperbridge.service.ListenerWatchdog.ensureBound(context)
                 }
@@ -205,26 +209,16 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                         )
                     }
                 } else {
-                    val canProceed = if (needsShizuku) {
-                        when (currentPage) {
-                            1 -> true
-                            2 -> isPostGranted
-                            3 -> isListenerGranted
-                            4 -> isOverlayGranted
-                            12 -> {
-                                // If they turn the workaround off, they can proceed without permission
-                                !isShizukuWorkaroundEnabled || isShizukuPermissionGranted || BuildConfig.DEBUG
-                            }
-                            else -> true
-                        }
+                    val isOptionalSkip = when (currentPage) {
+                        2 -> !isPostGranted
+                        3 -> !isListenerGranted
+                        4 -> !isOverlayGranted
+                        else -> false
+                    }
+                    val canProceed = if (needsShizuku && currentPage == 12) {
+                        !isShizukuWorkaroundEnabled || isShizukuPermissionGranted || BuildConfig.DEBUG
                     } else {
-                        when (currentPage) {
-                            1 -> true
-                            2 -> isPostGranted
-                            3 -> isListenerGranted
-                            4 -> isOverlayGranted
-                            else -> true
-                        }
+                        true
                     }
 
                     if (currentPage > 1) {
@@ -262,7 +256,13 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Text(
-                            text = stringResource(if (isLastPage) R.string.finish else R.string.next),
+                            text = stringResource(
+                                when {
+                                    isLastPage -> R.string.finish
+                                    isOptionalSkip -> R.string.skip_for_now
+                                    else -> R.string.next
+                                }
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             fontSize = 16.sp
                         )
@@ -292,8 +292,8 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                             postPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     )
-                    3 -> ListenerPermissionPage(context, isListenerGranted)
-                    4 -> OverlayPermissionPage(context, isOverlayGranted)
+                    3 -> ListenerPermissionPage(context, isListenerGranted, isRestrictedAllowed)
+                    4 -> OverlayPermissionPage(context, isOverlayGranted, isRestrictedAllowed)
                     5 -> FeaturedNotificationCheckPage(context)
                     6 -> OptimizationPage(context)
                     7 -> ExplanationPage()
@@ -1290,14 +1290,43 @@ fun PostPermissionPage(isGranted: Boolean, onRequest: () -> Unit) {
 
 // --- 6. LISTENER PERMISSION PAGE ---
 @Composable
-fun ListenerPermissionPage(context: Context, isGranted: Boolean) {
+fun ListenerPermissionPage(
+    context: Context,
+    isGranted: Boolean,
+    isRestrictedAllowed: Boolean = true
+) {
     OnboardingPageLayout(
         title = stringResource(R.string.read_data),
         description = stringResource(R.string.perm_listener_desc),
         icon = Icons.Default.NotificationsActive,
         iconColor = MaterialTheme.colorScheme.secondary
     ) {
-        // FIX: Standard Button, Disabled when granted, Text changes, No Icon
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Security,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.perm_listener_privacy_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Button(
             onClick = {
                 if (!isGranted) {
@@ -1317,6 +1346,52 @@ fun ListenerPermissionPage(context: Context, isGranted: Boolean) {
                 stringResource(if (isGranted) R.string.perm_granted else R.string.open_settings),
                 style = MaterialTheme.typography.titleMedium
             )
+        }
+
+        if (!isGranted) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (!isRestrictedAllowed) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                ),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.restricted_settings_locked_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (!isRestrictedAllowed) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.restricted_settings_locked_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (!isRestrictedAllowed) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { openAppInfoSettings(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(stringResource(R.string.open_app_info))
+                    }
+                }
+            }
         }
     }
 }
@@ -1638,10 +1713,14 @@ fun PermanentIslandConfigPagePreview() {
 
 // --- 8. OVERLAY PERMISSION PAGE ---
 @Composable
-fun OverlayPermissionPage(context: Context, isGranted: Boolean) {
+fun OverlayPermissionPage(
+    context: Context,
+    isGranted: Boolean,
+    isRestrictedAllowed: Boolean = true
+) {
     OnboardingPageLayout(
         title = stringResource(R.string.perm_display_title),
-        description = stringResource(R.string.perm_display_onboard_desc),
+        description = stringResource(R.string.perm_display_optional_desc),
         icon = Icons.Default.Layers,
         iconColor = MaterialTheme.colorScheme.tertiary
     ) {
@@ -1667,6 +1746,17 @@ fun OverlayPermissionPage(context: Context, isGranted: Boolean) {
                 stringResource(if (isGranted) R.string.perm_granted else R.string.open_settings),
                 style = MaterialTheme.typography.titleMedium
             )
+        }
+
+        if (!isGranted && !isRestrictedAllowed) {
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = { openAppInfoSettings(context) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(stringResource(R.string.open_app_info))
+            }
         }
     }
 }

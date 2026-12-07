@@ -126,7 +126,6 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     val isCN = remember { DeviceUtils.isCNRom }
     val isXiaomi = remember { DeviceUtils.isXiaomi }
     val isCompatibleOS = remember { DeviceUtils.isCompatibleOS() }
-    val canProceedCompat = isXiaomi && isCompatibleOS
     
     val context = LocalContext.current
     val prefs = remember { AppPreferences(context) }
@@ -208,7 +207,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 } else {
                     val canProceed = if (needsShizuku) {
                         when (currentPage) {
-                            1 -> canProceedCompat || BuildConfig.DEBUG
+                            1 -> true
                             2 -> isPostGranted
                             3 -> isListenerGranted
                             4 -> isOverlayGranted
@@ -220,7 +219,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                         }
                     } else {
                         when (currentPage) {
-                            1 -> canProceedCompat || BuildConfig.DEBUG
+                            1 -> true
                             2 -> isPostGranted
                             3 -> isListenerGranted
                             4 -> isOverlayGranted
@@ -1080,11 +1079,12 @@ fun CompatibilityPage() {
     val osVersion = DeviceUtils.getHyperOSVersion()
     val deviceName = DeviceUtils.getDeviceMarketName()
 
-    val (icon, color, titleRes, descRes) = when {
-        !isXiaomi -> Quad(Icons.Rounded.Devices, MaterialTheme.colorScheme.error, R.string.unsupported_device, R.string.req_xiaomi)
-        !isCompatibleOS -> Quad(Icons.Rounded.Devices, MaterialTheme.colorScheme.error, R.string.unsupported_device, R.string.req_hyperos)
-        else -> Quad(Icons.Rounded.Devices, Color(0xFF34C759), R.string.device_compatible, R.string.compatible_msg)
-    }
+    val (icon, color, titleRes, descRes) = Quad(
+        Icons.Rounded.Devices,
+        Color(0xFF34C759),
+        R.string.device_compatible,
+        R.string.compatible_msg
+    )
 
     OnboardingPageLayout(
         title = stringResource(titleRes),

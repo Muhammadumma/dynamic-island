@@ -32,12 +32,12 @@ object DeviceUtils {
     }
 
     fun isCompatibleOS(): Boolean {
-        // 1. Future Proof: Android 16 (API 36) is definitely HyperOS 3+ base
-        if (Build.VERSION.SDK_INT >= 36) return true
+        // Android 15+ (API 35+), including HyperOS 2.0+, HyperOS 3.0+, and Live Update fallback
+        if (Build.VERSION.SDK_INT >= 35) return true
 
-        // 2. HyperOS 3 on Android 15 (API 35)
         val version = getSystemProperty("ro.mi.os.version.name")
-        return version.startsWith("OS3", ignoreCase = true)
+        return version.startsWith("OS2", ignoreCase = true) ||
+            version.startsWith("OS3", ignoreCase = true)
     }
 
     val isCNRom: Boolean
